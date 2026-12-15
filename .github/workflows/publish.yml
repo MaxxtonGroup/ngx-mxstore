@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+  # npm trusted publishing exchanges the GitHub OIDC token for a short-lived publish credential.
+  id-token: write
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -13,12 +18,17 @@ jobs:
       - uses: actions/setup-node@v3
         with:
           node-version: 24
+          registry-url: https://registry.npmjs.org
       - run: npm install
       - name: Build
         run: npm run build
       - name: Publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: JS-DevTools/npm-publish@v1
-        with:
-          token: ${{ secrets.NPM_AUTH_TOKEN }}
-          package: ./dist/ngx-mxstore/package.json
+        working-directory: dist/ngx-mxstore
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$(npm view "ngx-mxstore@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "ngx-mxstore@$version is already on npm; skipping publish"
+          else
+            npm publish
+          fi
