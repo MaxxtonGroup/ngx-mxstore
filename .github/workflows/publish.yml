@@ -25,4 +25,10 @@ jobs:
       - name: Publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: dist/ngx-mxstore
-        run: npm publish
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$(npm view "ngx-mxstore@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "ngx-mxstore@$version is already on npm; skipping publish"
+          else
+            npm publish
+          fi
