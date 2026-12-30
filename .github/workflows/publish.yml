@@ -7,23 +7,43 @@ on:
 
 permissions:
   contents: read
-  # npm trusted publishing exchanges the GitHub OIDC token for a short-lived publish credential.
-  id-token: write
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
       - uses: actions/setup-node@v3
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
       - run: npm install
       - name: Build
         run: npm run build
-      - name: Publish
+      - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: dist
+          path: dist/ngx-mxstore
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      # npm trusted publishing exchanges the GitHub OIDC token for a short-lived publish credential.
+      # Only this job gets it, so pull request code and dependency install scripts never can.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v3
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/ngx-mxstore
+      - name: Publish
         working-directory: dist/ngx-mxstore
         run: |
           version=$(node -p "require('./package.json').version")
