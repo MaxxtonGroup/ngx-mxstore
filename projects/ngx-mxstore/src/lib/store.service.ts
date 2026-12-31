@@ -4,7 +4,7 @@ import { ActionService } from "./action.service";
 import { GlobalStateService } from "./global-state.service";
 import { LogType, StoreLoggingUtil } from "./util/store-logging.util";
 import { Inject, Injectable, isDevMode, NgZone, Optional } from '@angular/core';
-import _ from "lodash";
+import { isEqual } from './util/is-equal';
 import { ObjectUtil } from './util/object.util';
 import { MX_STORE_INITIAL_STATE, MX_STORE_STORE_ID } from "./tokens";
 import { ReducerHandler } from "./decorators/reducer.decorator";
@@ -13,37 +13,38 @@ import { ReducerHandler } from "./decorators/reducer.decorator";
 export class StoreService<S extends object> {
 
   // gets injected by decorator
-  public actionHandlers: { [key: string]: ReducerHandler[] | string | symbol | undefined; } | undefined;
-  public effectHandlerConfig: { [ key: string ]: { delayTime: number, takeLatest: boolean } } | undefined;// = {};
-  public effectHandlers: { [key: string]: Array<any>; } | undefined;// = {};
+  public actionHandlers!: { [key: string]: any };
+  public effectHandlerConfig!: { [key: string]: { delayTime: number, takeLatest: boolean } };
+  public effectHandlers!: { [key: string]: Array<any> };
 
 
   private _storeId: string | undefined;
 
   private onDestroy$: Subject<void> = new Subject();
   private onTriggerEffectHandler: Subject<string | null> = new Subject();
-  private ngZone: NgZone;
+  private storeNgZone: NgZone;
+  protected sourceStoreId: string | undefined;
 
   constructor( @Inject( MX_STORE_STORE_ID ) storeId?: string, @Inject( MX_STORE_INITIAL_STATE ) initialState?: any, @Optional() ngZone?: NgZone ) {
-    this.ngZone = ngZone || new NgZone( { enableLongStackTrace: false } );
-    this._storeId = storeId;
-    this.setInitialState(initialState);
-    this.setupActionHandlers();
-  }
-
-  setInitialState( initialState: Partial<S> ) {
-    if ( initialState && Object.keys( this.snapshot || {} ).length == 0 ) {
+    this.storeNgZone = ngZone || new NgZone( { enableLongStackTrace: false } );
+    this.sourceStoreId = storeId;
+    if ( initialState ) {
       this.setState( initialState );
     }
+    this.setupActionHandlers();
   }
 
   get storeId(): string {
     if ( !this._storeId ) {
-      const name = this.constructor.name;
+      const name = this.sourceStoreId || this.constructor.name;
 
       // when multiple instances of the same store service are running it will add an instanceId to the slice of state
       if ( GlobalStateService.getSliceSnapshot( name ) ) {
-        const newStoreName = `${ name }-instance-${ Date.now() }`;
+        const suffixedStoreName = `${ name }-instance-${ Date.now() }`;
+        let newStoreName = suffixedStoreName;
+        for ( let instanceNumber = 2; GlobalStateService.getSliceSnapshot( newStoreName ); instanceNumber++ ) {
+          newStoreName = `${ suffixedStoreName }-${ instanceNumber }`;
+        }
         console.info( `${ name } is already defined in the global state and will be created as ${ newStoreName }` );
         this._storeId = newStoreName;
       } else {
@@ -64,7 +65,7 @@ export class StoreService<S extends object> {
           return ( this.snapshot as any || {} )[ key ] !== ( state as any )[ key ];
         } ) ) {
 
-      if ( isDevMode() && _.isEqual( state, this.snapshot ) ) {
+      if ( isDevMode() && isEqual( state, this.snapshot ) ) {
         console.warn( `State is not changed by ${ this.storeId } - ${ actionId }!` );
       }
 
@@ -142,36 +143,34 @@ export class StoreService<S extends object> {
 
         // Execute reducers sequentially in priority order
         let currentState = initialState;
-        let debugSubject = `REDUCER RAN FOR ACTION ${ action.type }`;
 
         for (const handler of handlersArray) {
-          try {
-            const reducerMethod = (this as any)[handler.propertyKey];
-            if (typeof reducerMethod === 'function') {
-              const reducerResult = reducerMethod.call(this, action.payload, currentState);
-
-              // Merge the reducer result into current state
-              if (reducerResult && typeof reducerResult === 'object') {
-                currentState = { ...currentState, ...reducerResult };
-              } else if (reducerResult !== undefined && reducerResult !== null) {
-                // If reducer returns a non-object, use it as the new state
-                currentState = reducerResult;
+          const reducerMethod = (this as any)[handler.propertyKey];
+          if (typeof reducerMethod === 'function') {
+            let debugSubject = `REDUCER RAN FOR ACTION ${ action.type }`;
+            let reducerResult = currentState;
+            try {
+              reducerResult = reducerMethod.call(this, action.payload, currentState);
+            } catch ( e: any ) {
+              if ( !( e.hasOwnProperty( 'type' ) && e.type === 'StateNotChangedError' ) ) {
+                throw( e );
               }
+              debugSubject = `REDUCER IGNORED FOR ACTION ${ action.type }`;
+            }
 
-              if (ActionService.debugEnabled) {
-                StoreLoggingUtil.log( LogType.REDUCER, debugSubject, [
-                  { subject: 'method', log: `${ this.constructor.name }.${ String(handler.propertyKey) }` },
-                  { subject: 'priority', log: handler.priority },
-                  { subject: 'payload', log: StoreLoggingUtil.clonePayload( action.payload ) },
-                  { subject: 'result', log: reducerResult },
-                ] );
-              }
+            if (ActionService.debugEnabled) {
+              StoreLoggingUtil.log( LogType.REDUCER, debugSubject, [
+                { subject: 'method', log: `${ this.constructor.name }.${ String(handler.propertyKey) }` },
+                { subject: 'priority', log: handler.priority },
+                { subject: 'payload', log: StoreLoggingUtil.clonePayload( action.payload ) },
+                { subject: 'result', log: reducerResult },
+              ] );
             }
-          } catch ( e: any ) {
-            if ( !( e.hasOwnProperty( 'type' ) && e.type === 'StateNotChangedError' ) ) {
-              throw( e );
+
+            // a reducer returns the full state; without a result the current state stays
+            if (reducerResult) {
+              currentState = reducerResult;
             }
-            debugSubject = `REDUCER IGNORED FOR ACTION ${ action.type }`;
           }
         }
 
@@ -180,7 +179,7 @@ export class StoreService<S extends object> {
           if ( NgZone.isInAngularZone() ) {
             this.setState( currentState, actionType );
           } else {
-            this.ngZone.run( () => {
+            this.storeNgZone.run( () => {
               this.setState( currentState, actionType );
             } );
           }

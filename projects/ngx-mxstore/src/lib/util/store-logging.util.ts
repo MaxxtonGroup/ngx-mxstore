@@ -4,7 +4,7 @@
  *
  * @author W. Hollebrandse (w.hollebrandse@maxxton.com)
  */
-import _ from "lodash";
+import { ObjectUtil } from './object.util';
 
 export enum LogType {
   ACTION = 'A',
@@ -57,6 +57,7 @@ export class StoreLoggingUtil {
   }
 
   static clonePayload( payload: any ) {
-    return _.isObject( payload ) ? _.cloneDeep( payload ) : payload;
+    // objects and arrays are cloned, everything else (functions included) is passed through as-is
+    return ObjectUtil.cloneDeep( payload );
   }
 }

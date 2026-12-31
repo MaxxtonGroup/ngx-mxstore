@@ -1,6 +1,6 @@
 import { ActionService } from "../action.service";
-import { EffectStatus, StoreService } from "..";
-import { ActionMeta } from "../models";
+import { ActionMeta, EffectStatus } from "../models";
+import { StoreService } from "../store.service";
 
 let actionInstanceNum = 0;
 // @dynamic
@@ -11,14 +11,31 @@ export class ActionUtil {
 
   static createActionWithSuccessAndFailure<START, SUCCESS>( actionType: string ) {
     return {
-      start: ActionUtil.createAction<any>( `${ actionType }/start` ),
+      start: ActionUtil.createAction<START>( `${ actionType }/start` ),
       success: ActionUtil.createAction<SUCCESS>( `${ actionType }/success` ),
-      error: ActionUtil.createAction<{ error?: string } & any>( `${ actionType }/error` ),
+      error: ActionUtil.createAction<{ error?: string } & START>( `${ actionType }/error` ),
       setStatus: ActionUtil.createAction<EffectStatus>( `${ actionType }/setStatus` )
     };
   }
 
-  static createAction<T>( type: string ) {
+  static withCRUD<MODEL>( actionType: string ) {
+    return {
+      update: ActionUtil.createActionWithSuccessAndFailure<MODEL, MODEL>( `${ actionType }/update` ),
+      create: ActionUtil.createActionWithSuccessAndFailure<MODEL, MODEL>( `${ actionType }/create` ),
+      delete: ActionUtil.createActionWithSuccessAndFailure<MODEL, MODEL>( `${ actionType }/delete` ),
+      read: ActionUtil.createActionWithSuccessAndFailure<number, MODEL>( `${ actionType }/read` ),
+    };
+  }
+
+  static withPrePostHooks<MODEL>( actionType: string ) {
+    return {
+      pre: ActionUtil.createAction<MODEL>( `${ actionType }/pre` ),
+      peri: ActionUtil.createAction<MODEL>( `${ actionType }/peri` ),
+      post: ActionUtil.createAction<MODEL>( `${ actionType }/post` ),
+    };
+  }
+
+  static createAction<T>( type: string ): any {
     actionInstanceNum = actionInstanceNum + 1;
     const actionType = `${ actionInstanceNum }/${ type }`;
 
@@ -30,7 +47,7 @@ export class ActionUtil {
       value: actionType,
       writable: false
     } );
-    return actionFunction as ( payload: T, meta?: ActionMeta ) => void;
+    return actionFunction;
   }
 
   static getContextAwareActions( actions: any, service: StoreService<any> ) {

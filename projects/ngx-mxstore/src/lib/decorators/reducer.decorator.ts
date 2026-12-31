@@ -5,7 +5,7 @@ export interface ReducerHandler {
   priority: number;
 }
 
-export function Reducer(action: any, priority?: number): PropertyDecorator {
+export function Reducer(action: any, priority?: number): PropertyDecorator | any {
   return ( target: Object, propertyKey: string | symbol ) => {
     // Default priority is 0 if not specified
     const reducerPriority = priority !== undefined ? priority : 0;

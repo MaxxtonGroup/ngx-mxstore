@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: 24
       - run: npm install
+      - name: Test
+        run: npm test -- --watch=false --browsers=ChromeHeadless
       - name: Build
         run: npm run build
       - uses: actions/upload-artifact@v4

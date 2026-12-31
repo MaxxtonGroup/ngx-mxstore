@@ -3,6 +3,11 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "outDir": "../../out-tsc/spec",
+    "paths": {
+      "ngx-mxstore": ["./src/public-api.ts"],
+      "ngx-mxstore/router": ["./router/src/public-api.ts"],
+      "ngx-mxstore/testing": ["./testing/src/public-api.ts"]
+    },
     "allowSyntheticDefaultImports": true,
     "types": [
       "jasmine"

@@ -6,7 +6,7 @@
  */
 import { Subject, Subscription } from "rxjs";
 import { StoreService } from "../store.service";
-import { ChangeDetectorRef, OnDestroy, OnInit, SimpleChange } from "@angular/core";
+import { ChangeDetectorRef, Directive, OnDestroy, OnInit, SimpleChange } from "@angular/core";
 import {HookNgOnDestroy, OnDestroy$} from './hook-ng-on-destroy.decorator';
 import {detectChanges, markForCheck} from '../util/change-detection.util';
 
@@ -16,10 +16,11 @@ export interface StoreAwareOptions {
   forceDetectChanges?: boolean;
   stateAsGetter?: boolean;
 }
+@Directive()
 @HookNgOnDestroy
 export class StoreAwareComponent implements OnDestroy, OnInit {
   @OnDestroy$()
-  onDestroy$: Subject<any> = new Subject();
+  onDestroy$!: Subject<any>;
 
   ngOnDestroy(): void {
   }

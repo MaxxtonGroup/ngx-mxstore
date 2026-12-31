@@ -21,7 +21,8 @@ export { GlobalStateService } from "./global-state.service";
 export { DevToolsService, DevToolsOptions } from "./dev-tools.service";
 export { ReducerUtil } from "./util/reducer.util";
 export { NgxMxstoreModule } from "./ngx-mxstore.module";
-export { EffectTester } from "./testing/effect-tester";
+export { AbstractEffectFactory } from './factory/abstract-effect.factory';
+export type { ActionTypeWithPayload } from './action.service';
 
 export const assertChange = AssertUtil.assertChange;
 

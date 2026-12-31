@@ -6,6 +6,24 @@
 npm install -s ngx-mxstore
 ```
 
+## Upgrading to 22
+
+1. **A reducer must return the full state.** Its result replaces the state; it is no longer merged into it. A reducer that only returns the changed keys drops all other keys. A reducer that changes the state it receives and returns that same object updates nothing, so always return a new object.
+   ```ts
+   // before
+   return { currentValue: state.currentValue + payload.amount };
+   // after
+   return { ...state, currentValue: state.currentValue + payload.amount };
+   ```
+2. **Stores with the same explicit id no longer share state.** While an id is in use, the next store gets a suffix.
+3. **A store no longer picks up state that was set before it was created.** It gets a free id and its own initial state.
+4. **`setInitialState` is gone.** Pass the initial state to the constructor.
+5. **`EffectTester` moved to `ngx-mxstore/testing`.**
+6. **Actions made with `ActionUtil` are no longer type-checked.** `createAction` and the actions it creates have the type `any`. Methods decorated with `@Action()` keep their declared signature and are still checked.
+7. **lodash is no longer needed.** `rxjs` is a declared peer dependency.
+8. **zone.js is needed** when a store is created without a zone, and for `ngx-mxstore/testing`.
+9. **`@angular/router` must be 22.2.1 or higher when it is installed,** because older 22.x versions have known high-severity vulnerabilities.
+
 ## Purpose of the ngx-mxstore
 - keep state out of components
 - it helps to move business logic inside of pure methods
@@ -84,7 +102,7 @@ with the Reducer() Decorator. In this decorator we link an action to this method
 ```ts
 @Reducer( CalculatorActions.add )
 onAdd( payload, state: CalculatorState ) {
-  return { currentValue: state.currentValue + payload.amount };
+  return { ...state, currentValue: state.currentValue + payload.amount };
 }
 ```
 
@@ -252,7 +270,7 @@ fetchUserError() {
 }
 ```
 
-In the setStatus method you see that the type of status is EffectStatus. This is an enum that is provided by the library. The EffectStatus enum is used to represent the status of an effect in the state management system. It is defined in the core/lib/state-management/src/models/effect-status.model.ts file.  Here are the possible values for EffectStatus:  
+In the setStatus method you see that the type of status is EffectStatus. This is an enum that is provided by the library. The EffectStatus enum is used to represent the status of an effect in the state management system.  Here are the possible values for EffectStatus:  
 IDLE: This status indicates that the effect is idle and not currently in progress. It is the default status of an effect.  
 PENDING: This status indicates that the effect has been triggered and is currently in progress.  
 DONE: This status indicates that the effect has completed successfully.  
@@ -374,6 +392,7 @@ E.g. when having a component with a store that is used multiple times on the sam
 
 This is possible by providing the store service at the component level. This way the store service is only available for that component and its children.
 When multiple instances of the same store exists ngx-mxstore will make sure that the state of each store is kept separate, by giving it a unique name.
+This also applies to an explicit id passed to the constructor: when that id is already in use, the new store gets a suffix.
 
 Be aware that actions being triggered will be listened by all instances of the store. Sometimes this can be a good thing but oftentimes
 you want a certain action only to be listened by a specific instance of the store.
@@ -382,7 +401,43 @@ To manage this you can give every instance of the store a unique name that set o
 action a context that is the same as the unique name of the store. In the effects and reducers you can check if the context
 is the same as the unique name of the store.
 
+## Router store
+`ngx-mxstore/router` offers a store with the state of the Angular router. It needs `@angular/router` 22.2.1 or higher.
+
+Provide both `RouterStoreService` and `StoreDependencyService` once, in the root providers of the application. Provide the router store only once, because its subscriptions live as long as the application. Provided at the root it gets the root route, so `dataChanged` only covers the data of that route.
+
+```ts
+// main.ts
+import { StoreDependencyService } from 'ngx-mxstore';
+import { RouterStoreService } from 'ngx-mxstore/router';
+
+bootstrapApplication( AppComponent, {
+  providers: [ provideRouter( routes ), RouterStoreService, StoreDependencyService ],
+} );
+```
+
+Then inject the store where you need it:
+
+```ts
+import { RouterStoreSelectors, RouterStoreService } from 'ngx-mxstore/router';
+
+@Component({
+  ...
+})
+export class MyComponent {
+  private routerStore = inject( RouterStoreService );
+
+  page$ = this.routerStore.state$().pipe(
+    map( state => RouterStoreSelectors.getQueryParam( state, 'page' ) )
+  );
+}
+```
+
+`RouterStoreActions` are dispatched when the query parameters, the data or the fragment of the route change, and when a navigation ends.
+
 ## Testing
+
+`ngx-mxstore/testing` offers `EffectTester`, `StoreTester`, `GenericMockClass`, `EffectTestBed` and `mockStoreDependencyService`. It needs zone.js, and `GenericMockClass` needs Vitest or Jest.
 
 ### Reducers
 Testing reducers is easy. Just call the reducer with the current state and the payload and check the result.
@@ -401,11 +456,10 @@ know about the Angular TestBed and how to use it. Read more about this [[in the 
 
 Also you need to know about the jest spy functions. Read more about this [[in the jest documentation]](https://jestjs.io/docs/en/jest-object#jestspyonobject-methodname).
 
-In this example we will use [[jest-generic-mock-class]](https://github.com/MaxxtonGroup/jest-generic-mock-class) to mock services.
+In this example we will use `GenericMockClass` to mock services. It needs Vitest or Jest.
 
 ```ts
-import { EffectTester } from 'ngx-mxstore';
-import { GenericMockClass } from 'jest-generic-mock-class';
+import { EffectTester, GenericMockClass } from 'ngx-mxstore/testing';
 import { MyStoreService } from './my-store.service';
 import { ApiService } from './api.service';
 import { of } from 'rxjs';

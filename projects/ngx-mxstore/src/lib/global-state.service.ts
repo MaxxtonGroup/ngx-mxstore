@@ -1,7 +1,7 @@
 import { debounceTime, filter, map, share, startWith } from 'rxjs/operators';
 import { BehaviorSubject, Observable, of } from "rxjs";
 import { LogType, StoreLoggingUtil } from "./util/store-logging.util";
-import _ from 'lodash/fp';
+import { ObjectUtil } from './util/object.util';
 import {StringUtil} from './util/string.util';
 
 // tslint:disable-next-line:class-name
@@ -23,7 +23,8 @@ class _GlobalStateService {
   }
 
   /**
-   * used to set the current state of the application (this can be used to initialize the complete state when the application is starting up)
+   * used to set the current state of the application (this can be used to initialize the complete state when the application is starting up).
+   * A store that is created later doesn't pick up state set here: it takes a free id and its own initial state.
    * @param state
    * @param mergeWithCurrentState
    */
@@ -40,14 +41,14 @@ class _GlobalStateService {
         let errorWhileLogging = false;
 
         try {
-          oldState = _.cloneDeep( GlobalStateService.globalState );
+          oldState = ObjectUtil.cloneDeep( GlobalStateService.globalState );
         } catch ( error ) {
           errorWhileLogging = true;
           oldState = GlobalStateService.globalState;
         }
 
         try {
-          newState = _.cloneDeep( globalState );
+          newState = ObjectUtil.cloneDeep( globalState );
         } catch ( error ) {
           errorWhileLogging = true;
           newState = globalState;
@@ -90,7 +91,7 @@ class _GlobalStateService {
    * used to get a specific slice of state
    * @param slice
    */
-  static sliceOfState$( slice: string ) {
+  static sliceOfState$<S>( slice: string ) {
     return GlobalStateService.globalState$().pipe(
       startWith(of(null)),
       map( () => this.getSliceSnapshot( slice ) ),

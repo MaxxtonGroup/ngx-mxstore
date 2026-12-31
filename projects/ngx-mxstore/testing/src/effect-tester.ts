@@ -1,8 +1,6 @@
 import { debounceTime, filter, take, tap, startWith } from 'rxjs/operators';
-import { StoreService } from "../store.service";
+import { ActionService, ActionTypeWithPayload, StoreService } from 'ngx-mxstore';
 import { Observable, Subscription } from "rxjs";
-import { ActionService, ActionTypeWithPayload } from "../action.service";
-import * as _ from 'lodash';
 
 export class EffectTester {
 
@@ -34,8 +32,8 @@ export class EffectTester {
     return this;
   }
 
-  withState<S extends Partial<S>>( state: S ) {
-    this.service.setState( state );
+  withState<S>( state: S ) {
+    this.service.setState( state as Partial<any> );
     this.state = state;
 
     return this;

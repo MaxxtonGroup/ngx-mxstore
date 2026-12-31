@@ -7,7 +7,7 @@ import { StoreService } from "../store.service";
  * @param config.delayTime: makes it possible to delay the execution of an effect, this is mostly useful in combination with takeLatest.
  * @constructor
  */
-export function ConfigureEffectHandler( config: { delayTime?: number, takeLatest?: boolean } ): PropertyDecorator {
+export function ConfigureEffectHandler( config: { delayTime?: number, takeLatest?: boolean } ): PropertyDecorator | any {
   return ( target: Object, propertyKey: string | symbol ) => {
     const defaultConfig = { delayTime: 300, takeLatest: true };
     // register the action handler to the target (handling this action is done by the store service).

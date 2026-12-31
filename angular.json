@@ -6,7 +6,7 @@
     "ngx-mxstore": {
       "projectType": "library",
       "root": "projects/ngx-mxstore",
-      "sourceRoot": "projects/ngx-mxstore/src",
+      "sourceRoot": "projects/ngx-mxstore",
       "prefix": "lib",
       "architect": {
         "build": {

@@ -35,7 +35,7 @@ export class EffectUtil {
       ), );
   }
 
-  static withActionHandlers<S>( obs$: () => Observable<S>, actionHandlers: ReturnType<typeof ActionUtil.createActionWithSuccessAndFailure<any, S>> ) {
+  static withActionHandlers<S>( obs$: () => Observable<S>, actionHandlers: ReturnType<typeof ActionUtil.createActionWithSuccessAndFailure> ) {
     return EffectUtil.withStatus( () =>
         EffectUtil.withActions( obs$,
           actionHandlers.success,
