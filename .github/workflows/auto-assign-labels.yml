@@ -1,0 +1,30 @@
+# This file is managed by Terraform, please contact devsecops team for changes
+
+name: "Auto assign labels to pull requests"
+
+on:
+  pull_request:
+    types: [opened]
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Get repository topics
+        id: get-repo-topics
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = await github.rest.repos.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+            });
+            core.setOutput('topics', repo.data.topics.join("\n"));
+      - name: "Add Topics as Label"
+        uses: actions-ecosystem/action-add-labels@v1
+        with:
+          github_token: ${{ github.token }}
+          labels: "${{ steps.get-repo-topics.outputs.topics }}"
